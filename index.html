@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReefWatch — Great Barrier Reef Conservation Command</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════
+   REEFWATCH — GBR Conservation Command
+   Bioluminescent ocean deep × science terminal
+   Teal pulse on midnight blue — alive + urgent
+   ═══════════════════════════════════════════════ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --abyss:    #020a0f;
+  --deep:     #041520;
+  --ocean:    #071e30;
+  --mid:      #0c2d48;
+  --surface:  #1a4a6a;
+  --teal:     #00e5d4;
+  --teal2:    #00b8aa;
+  --glow:     rgba(0,229,212,0.15);
+  --glow2:    rgba(0,229,212,0.06);
+  --coral:    #ff6b6b;
+  --coral2:   #ff4444;
+  --warm:     #ffb347;
+  --yellow:   #ffe066;
+  --green:    #00e676;
+  --blue:     #40c4ff;
+  --purple:   #ce93d8;
+  --white:    #e8f4f8;
+  --muted:    #3a5a6a;
+  --mono:     'Space Mono', monospace;
+  --sans:     'Space Grotesk', sans-serif;
+  /* status */
+  --crit:     #ff4444;
+  --warn:     #ffb347;
+  --ok:       #00e676;
+  --info:     #40c4ff;
+}
+html,body{height:100%;overflow:hidden;background:var(--abyss);
+  font-family:var(--sans);color:var(--white)}
+
+/* ripple background */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 40% at 70% 20%, rgba(0,229,212,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 30% at 20% 80%, rgba(0,130,160,0.06) 0%, transparent 50%);
+}
+
+#app{display:flex;height:100vh;flex-direction:column;position:relative;z-index:1}
+
+/* ══ TOPBAR ══ */
+#topbar{
+  height:52px;flex-shrink:0;z-index:2000;
+  background:rgba(4,21,32,0.98);
+  border-bottom:1px solid rgba(0,229,212,0.12);
+  display:flex;align-items:center;
+  backdrop-filter:blur(12px);
+}
+.brand{
+  width:290px;min-width:290px;padding:0 18px;
+  border-right:1px solid rgba(0,229,212,0.1);
+  display:flex;align-items:center;gap:11px;height:100%;
+}
+.brand-orb{
+  width:34px;height:34px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle,rgba(0,229,212,0.3),rgba(0,100,130,0.4));
+  border:1.5px solid var(--teal);
+  display:flex;align-items:center;justify-content:center;font-size:1.05rem;
+  box-shadow:0 0 14px rgba(0,229,212,0.3),inset 0 0 10px rgba(0,229,212,0.1);
+  animation:orbPulse 4s ease infinite;
+}
+@keyframes orbPulse{0%,100%{box-shadow:0 0 14px rgba(0,229,212,0.3)}50%{box-shadow:0 0 24px rgba(0,229,212,0.5)}}
+.brand-t{font-family:var(--sans);font-size:1.1rem;font-weight:700;
+  letter-spacing:0.06em;color:var(--white)}
+.brand-t span{color:var(--teal)}
+.brand-s{font-family:var(--mono);font-size:0.4rem;color:var(--muted);
+  letter-spacing:0.2em;text-transform:uppercase;margin-top:1px}
+
+/* Status bar */
+.tb-status{flex:1;padding:0 16px;display:flex;align-items:center;gap:12px;
+  border-right:1px solid rgba(0,229,212,0.1)}
+.live-badge{
+  display:flex;align-items:center;gap:5px;padding:3px 9px;
+  background:rgba(0,229,212,0.07);border:1px solid rgba(0,229,212,0.2);
+  border-radius:2px;flex-shrink:0;
+}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--teal);
+  box-shadow:0 0 6px var(--teal);animation:ldot 1.4s ease infinite}
+@keyframes ldot{0%,100%{opacity:1}50%{opacity:0.2}}
+.ltxt{font-family:var(--mono);font-size:0.52rem;color:var(--teal);letter-spacing:0.1em}
+.sys-clock{font-family:var(--mono);font-size:0.7rem;color:var(--white);letter-spacing:0.05em}
+.kpi{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:2px;
+  font-family:var(--mono);font-size:0.52rem;letter-spacing:0.07em;flex-shrink:0}
+.kpi.ok{background:rgba(0,230,118,0.07);border:1px solid rgba(0,230,118,0.2);color:var(--ok)}
+.kpi.warn{background:rgba(255,179,71,0.07);border:1px solid rgba(255,179,71,0.2);color:var(--warn)}
+.kpi.crit{background:rgba(255,68,68,0.07);border:1px solid rgba(255,68,68,0.25);color:var(--crit)}
+.kpi.info{background:rgba(64,196,255,0.07);border:1px solid rgba(64,196,255,0.2);color:var(--info)}
+
+/* Search */
+.tb-search{padding:0 12px;display:flex;gap:6px;flex-shrink:0}
+#q{width:190px;background:rgba(255,255,255,0.04);border:1px solid rgba(0,229,212,0.15);
+  border-radius:3px;padding:5px 10px;color:var(--white);font-family:var(--mono);
+  font-size:0.68rem;outline:none;transition:border 0.2s}
+#q:focus{border-color:var(--teal2)}
+#q::placeholder{color:var(--muted)}
+#qbtn{padding:5px 12px;border:1px solid var(--teal2);border-radius:3px;
+  background:rgba(0,229,212,0.1);color:var(--teal);cursor:pointer;
+  font-family:var(--mono);font-size:0.6rem;font-weight:700;letter-spacing:0.08em;
+  transition:all 0.18s}
+#qbtn:hover{background:rgba(0,229,212,0.2)}
+
+/* Alert pills */
+.alert-pills{padding:0 14px;display:flex;gap:6px;flex-shrink:0}
+.apill{
+  padding:3px 9px;border-radius:2px;font-family:var(--mono);font-size:0.54rem;
+  display:flex;align-items:center;gap:4px;cursor:pointer;transition:all 0.15s;
+}
+.apill.bleach{background:rgba(255,107,107,0.1);border:1px solid rgba(255,107,107,0.3);color:var(--coral)}
+.apill.storm{background:rgba(255,179,71,0.1);border:1px solid rgba(255,179,71,0.3);color:var(--warm)}
+.apill.species{background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2);color:var(--green)}
+.apill.temp{background:rgba(64,196,255,0.08);border:1px solid rgba(64,196,255,0.2);color:var(--blue)}
+.apill:hover{opacity:0.75}
+
+/* ══ MAIN ══ */
+#main{display:flex;flex:1;overflow:hidden}
+
+/* ══ LEFT PANEL ══ */
+#left{
+  width:285px;min-width:285px;background:rgba(4,21,32,0.97);
+  border-right:1px solid rgba(0,229,212,0.1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.sec{padding:8px 14px 5px;font-family:var(--mono);font-size:0.46rem;
+  letter-spacing:0.25em;text-transform:uppercase;color:var(--teal);
+  border-bottom:1px solid rgba(0,229,212,0.08);
+  display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sec::after{content:'';flex:1;height:1px;
+  background:linear-gradient(90deg,rgba(0,229,212,0.15),transparent)}
+
+/* Layers */
+.lyr{display:flex;align-items:center;gap:8px;padding:7px 14px;
+  cursor:pointer;transition:all 0.15s;border-left:3px solid transparent;flex-shrink:0}
+.lyr:hover{background:rgba(0,229,212,0.04)}
+.lyr.on{border-left-color:var(--teal);background:rgba(0,229,212,0.03)}
+.lyr-ic{font-size:0.88rem;width:20px;text-align:center;flex-shrink:0}
+.lyr-n{font-size:0.68rem;flex:1;font-weight:500;letter-spacing:0.02em}
+.lyr-n small{display:block;font-size:0.52rem;color:var(--muted);font-weight:400}
+.tog{width:30px;height:15px;border-radius:8px;background:rgba(255,255,255,0.08);
+  position:relative;flex-shrink:0;transition:background 0.2s;cursor:pointer}
+.tog.on{background:var(--teal)}
+.tog::after{content:'';position:absolute;top:1.5px;left:1.5px;
+  width:12px;height:12px;border-radius:50%;background:#fff;transition:transform 0.2s}
+.tog.on::after{transform:translateX(15px)}
+
+/* Alert feed */
+#alert-feed{flex:1;overflow-y:auto;padding:0}
+#alert-feed::-webkit-scrollbar{width:2px}
+#alert-feed::-webkit-scrollbar-thumb{background:rgba(0,229,212,0.2)}
+
+.af-item{
+  padding:9px 14px;border-bottom:1px solid rgba(0,229,212,0.06);
+  cursor:pointer;transition:background 0.15s;border-left:4px solid;
+}
+.af-item:hover{background:rgba(255,255,255,0.02)}
+.af-item.crit{border-left-color:var(--crit)}
+.af-item.warn{border-left-color:var(--warn)}
+.af-item.ok{border-left-color:var(--ok)}
+.af-item.info{border-left-color:var(--info)}
+.afi-top{display:flex;align-items:center;gap:5px;margin-bottom:3px}
+.afi-badge{font-family:var(--mono);font-size:0.44rem;letter-spacing:0.1em;
+  text-transform:uppercase;padding:1px 5px;border-radius:2px}
+.afi-badge.crit{background:rgba(255,68,68,0.15);color:var(--crit)}
+.afi-badge.warn{background:rgba(255,179,71,0.15);color:var(--warn)}
+.afi-badge.ok{background:rgba(0,230,118,0.12);color:var(--ok)}
+.afi-badge.info{background:rgba(64,196,255,0.12);color:var(--info)}
+.afi-time{font-family:var(--mono);font-size:0.42rem;color:var(--muted);margin-left:auto}
+.afi-title{font-size:0.7rem;font-weight:600;color:var(--white);margin-bottom:2px}
+.afi-sub{font-size:0.58rem;color:var(--muted);line-height:1.4}
+
+/* Sensor panel */
+#sensor-panel{border-top:1px solid rgba(0,229,212,0.1);flex-shrink:0;
+  background:rgba(2,10,15,0.4)}
+.sensor-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:4px 0}
+.s-cell{padding:7px 12px;border-right:1px solid rgba(0,229,212,0.08);
+  border-bottom:1px solid rgba(0,229,212,0.08);text-align:center}
+.s-cell:nth-child(even){border-right:none}
+.s-val{font-family:var(--mono);font-size:0.9rem;display:block;margin-bottom:1px}
+.s-key{font-size:0.44rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em}
+.s-status{display:block;font-family:var(--mono);font-size:0.4rem;letter-spacing:0.1em}
+
+/* Foot */
+.sb-foot{padding:6px 14px;border-top:1px solid rgba(0,229,212,0.1);
+  background:rgba(0,0,0,0.3);font-family:var(--mono);font-size:0.46rem;
+  color:var(--muted);display:flex;align-items:center;gap:5px;flex-shrink:0}
+.fdot{width:5px;height:5px;border-radius:50%;background:var(--ok);
+  animation:pulse 2.5s ease infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.2}}
+
+/* ══ MAP ══ */
+#map-wrap{flex:1;position:relative}
+#map{width:100%;height:100%;filter:saturate(1.05) brightness(0.92)}
+
+.bm-bar{position:absolute;top:10px;left:10px;z-index:500;display:flex;gap:4px}
+.bm{padding:4px 9px;border-radius:2px;cursor:pointer;
+  background:rgba(4,21,32,0.95);border:1px solid rgba(0,229,212,0.12);
+  font-family:var(--mono);font-size:0.5rem;letter-spacing:0.1em;text-transform:uppercase;
+  color:var(--muted);transition:all 0.15s;backdrop-filter:blur(6px)}
+.bm:hover,.bm.on{background:rgba(0,229,212,0.1);border-color:var(--teal);color:var(--teal)}
+
+.map-pills{position:absolute;top:10px;right:10px;z-index:500;display:flex;gap:4px}
+.mp{padding:4px 10px;border-radius:2px;cursor:pointer;
+  background:rgba(4,21,32,0.95);border:1px solid rgba(0,229,212,0.12);
+  font-family:var(--mono);font-size:0.5rem;letter-spacing:0.1em;text-transform:uppercase;
+  color:var(--muted);transition:all 0.15s;backdrop-filter:blur(6px)}
+.mp:hover,.mp.on{background:rgba(0,229,212,0.1);border-color:var(--teal);color:var(--teal)}
+
+/* Legend */
+#legend{position:absolute;bottom:42px;left:10px;z-index:500;
+  background:rgba(4,21,32,0.96);border:1px solid rgba(0,229,212,0.12);
+  border-radius:3px;padding:10px 12px;backdrop-filter:blur(8px)}
+.leg-t{font-family:var(--mono);font-size:0.45rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--teal);margin-bottom:7px}
+.leg-r{display:flex;align-items:center;gap:7px;font-size:0.6rem;
+  color:var(--white);margin-bottom:5px}
+.leg-r:last-child{margin-bottom:0}
+.leg-d{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.leg-l{width:18px;height:2px;flex-shrink:0;border-radius:1px}
+.leg-s{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+
+.mc{position:absolute;bottom:42px;right:10px;z-index:500;
+  display:flex;flex-direction:column;gap:4px}
+.mcb{width:30px;height:30px;border-radius:2px;
+  background:rgba(4,21,32,0.95);border:1px solid rgba(0,229,212,0.12);
+  color:var(--muted);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:0.85rem;transition:all 0.15s}
+.mcb:hover{background:rgba(0,229,212,0.1);border-color:var(--teal);color:var(--teal)}
+
+.mapbar{position:absolute;bottom:0;left:0;right:0;z-index:500;
+  background:rgba(4,21,32,0.96);border-top:1px solid rgba(0,229,212,0.1);
+  padding:4px 14px;display:flex;justify-content:space-between;
+  font-family:var(--mono);font-size:0.48rem;color:var(--muted)}
+.mapbar span{color:var(--teal)}
+
+/* ══ RIGHT PANEL ══ */
+#right{width:320px;min-width:320px;background:rgba(4,21,32,0.97);
+  border-left:1px solid rgba(0,229,212,0.1);
+  display:flex;flex-direction:column;overflow:hidden}
+
+/* Detail card */
+#detail-view{flex:1;overflow-y:auto}
+#detail-view::-webkit-scrollbar{width:2px}
+#detail-view::-webkit-scrollbar-thumb{background:rgba(0,229,212,0.2)}
+
+.dv-card{padding:12px 14px;border-bottom:1px solid rgba(0,229,212,0.08)}
+.dv-eyebrow{font-family:var(--mono);font-size:0.44rem;letter-spacing:0.15em;
+  text-transform:uppercase;color:var(--teal);margin-bottom:4px}
+.dv-title{font-size:0.88rem;font-weight:700;color:var(--white);margin-bottom:4px;line-height:1.2}
+.dv-loc{font-family:var(--mono);font-size:0.54rem;color:var(--blue);margin-bottom:8px}
+.dv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.dv-box{background:rgba(0,0,0,0.3);border:1px solid rgba(0,229,212,0.1);
+  border-radius:3px;padding:5px 7px}
+.dv-val{font-family:var(--mono);font-size:0.78rem;color:var(--white);display:block;margin-bottom:1px}
+.dv-key{font-size:0.44rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em}
+.dv-desc{font-size:0.62rem;color:rgba(232,244,248,0.7);line-height:1.6;margin-bottom:8px}
+.dv-actions{display:flex;gap:5px}
+.dva{flex:1;padding:6px 4px;text-align:center;border-radius:2px;cursor:pointer;
+  font-family:var(--mono);font-size:0.5rem;font-weight:700;letter-spacing:0.07em;
+  text-transform:uppercase;transition:all 0.15s;border:1px solid}
+.dva.respond{background:rgba(255,68,68,0.1);border-color:rgba(255,68,68,0.3);color:var(--crit)}
+.dva.respond:hover{background:rgba(255,68,68,0.2)}
+.dva.monitor{background:rgba(255,179,71,0.1);border-color:rgba(255,179,71,0.3);color:var(--warn)}
+.dva.monitor:hover{background:rgba(255,179,71,0.2)}
+.dva.log{background:rgba(0,229,212,0.08);border-color:rgba(0,229,212,0.2);color:var(--teal)}
+.dva.log:hover{background:rgba(0,229,212,0.15)}
+
+/* Buoy / sensor card */
+.sensor-card{padding:10px 14px;border-bottom:1px solid rgba(0,229,212,0.08)}
+.sc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sc-id{font-family:var(--mono);font-size:0.5rem;color:var(--teal);letter-spacing:0.1em}
+.sc-status{padding:2px 6px;border-radius:2px;font-family:var(--mono);font-size:0.44rem;letter-spacing:0.08em}
+.sc-status.ok{background:rgba(0,230,118,0.12);color:var(--ok)}
+.sc-status.alert{background:rgba(255,68,68,0.12);color:var(--crit)}
+.sc-status.warn{background:rgba(255,179,71,0.12);color:var(--warn)}
+.sc-bars{display:flex;flex-direction:column;gap:4px}
+.sc-bar{display:flex;align-items:center;gap:7px}
+.sc-label{font-size:0.56rem;color:var(--muted);width:80px;flex-shrink:0}
+.sc-track{flex:1;height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden}
+.sc-fill{height:100%;border-radius:2px;transition:width 0.8s ease}
+.sc-value{font-family:var(--mono);font-size:0.56rem;width:52px;text-align:right;flex-shrink:0}
+
+/* Species sighting card */
+.species-card{padding:10px 14px;border-bottom:1px solid rgba(0,229,212,0.08);cursor:pointer;transition:background 0.15s}
+.species-card:hover{background:rgba(0,229,212,0.03)}
+.sp-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.sp-icon{font-size:1.2rem;flex-shrink:0}
+.sp-name{font-size:0.72rem;font-weight:600;color:var(--white)}
+.sp-latin{font-size:0.56rem;color:var(--muted);font-style:italic}
+.sp-badges{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+.sp-badge{padding:1px 6px;border-radius:2px;font-family:var(--mono);font-size:0.42rem;
+  letter-spacing:0.06em;text-transform:uppercase}
+
+/* Weather widget */
+#wx-bar{border-top:1px solid rgba(0,229,212,0.1);flex-shrink:0;
+  background:rgba(0,0,0,0.3);padding:10px 14px}
+.wx-t{font-family:var(--mono);font-size:0.46rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.wx-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.wx-temp{font-family:var(--mono);font-size:1.5rem;color:var(--white);line-height:1}
+.wx-icon{font-size:1.4rem}
+.wx-desc{font-size:0.62rem;color:var(--muted)}
+.wx-feel{font-size:0.54rem;color:var(--muted)}
+.wx-cells{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.wx-c{background:rgba(255,255,255,0.03);border-radius:2px;padding:3px 6px;
+  display:flex;justify-content:space-between;align-items:center;font-size:0.58rem}
+.wx-c span:first-child{color:var(--muted)}
+.wx-c span:last-child{font-family:var(--mono);font-size:0.62rem;color:var(--white)}
+
+/* Toast */
+.toast{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);
+  background:rgba(4,21,32,0.98);border:1px solid rgba(0,229,212,0.3);
+  border-radius:3px;padding:7px 16px;font-family:var(--mono);font-size:0.62rem;
+  color:var(--teal);z-index:9998;white-space:nowrap;pointer-events:none;
+  box-shadow:0 0 20px rgba(0,229,212,0.1);animation:tin 3s ease forwards}
+@keyframes tin{
+  0%{opacity:0;transform:translateX(-50%) translateY(6px)}
+  12%{opacity:1;transform:translateX(-50%) translateY(0)}
+  75%{opacity:1}100%{opacity:0}}
+
+/* Popup */
+.leaflet-popup-content-wrapper{
+  background:rgba(4,21,32,0.98)!important;border:1px solid rgba(0,229,212,0.25)!important;
+  border-radius:6px!important;box-shadow:0 8px 32px rgba(0,0,0,0.8),0 0 20px rgba(0,229,212,0.05)!important;
+  padding:0!important}
+.leaflet-popup-content{margin:0!important;min-width:215px}
+.leaflet-popup-tip{background:rgba(4,21,32,0.98)!important}
+.leaflet-popup-close-button{color:var(--muted)!important;top:8px!important;right:8px!important}
+.leaflet-control-zoom{display:none}
+.leaflet-control-attribution{background:rgba(4,21,32,0.8)!important;color:#333!important;font-size:7px!important}
+
+/* Pulse rings */
+@keyframes ping{0%{transform:scale(1);opacity:0.8}100%{transform:scale(2.5);opacity:0}}
+.pring{animation:ping 2s cubic-bezier(0,0,0.2,1) infinite}
+
+/* Coral health bar */
+.health-bar{height:6px;border-radius:3px;overflow:hidden;
+  background:rgba(255,255,255,0.06);margin-top:4px;margin-bottom:2px}
+.health-fill{height:100%;border-radius:3px;transition:width 1s ease}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ TOPBAR ══ -->
+<div id="topbar">
+  <div class="brand">
+    <div class="brand-orb">🪸</div>
+    <div>
+      <div class="brand-t">Reef<span>Watch</span></div>
+      <div class="brand-s">Great Barrier Reef Conservation Command</div>
+    </div>
+  </div>
+
+  <div class="tb-status">
+    <div class="live-badge"><div class="ldot"></div><div class="ltxt">LIVE</div></div>
+    <div class="sys-clock" id="sys-clock">—</div>
+    <div class="kpi crit" id="k-bleach">🌡 3 Bleach Alerts</div>
+    <div class="kpi warn" id="k-storm">🌀 1 Storm Watch</div>
+    <div class="kpi ok" id="k-species">🐠 12 Species Active</div>
+    <div class="kpi info" id="k-buoys">📡 8 Buoys Online</div>
+  </div>
+
+  <div class="tb-search">
+    <input id="q" type="text" placeholder="Search reef zone…" autocomplete="off">
+    <button id="qbtn" onclick="doSearch()">Find</button>
+  </div>
+
+  <div class="alert-pills">
+    <div class="apill bleach" onclick="filterAlerts('bleach')" title="Bleaching alerts">🌡 <span id="cnt-b">3</span></div>
+    <div class="apill storm" onclick="filterAlerts('storm')" title="Storm alerts">🌀 <span id="cnt-s">1</span></div>
+    <div class="apill species" onclick="filterAlerts('species')" title="Species alerts">🐢 <span id="cnt-sp">2</span></div>
+    <div class="apill temp" onclick="filterAlerts('pollution')" title="Pollution alerts">☣ <span id="cnt-p">1</span></div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+  <!-- LEFT -->
+  <div id="left">
+    <div class="sec">Layers</div>
+    <div id="layer-list"></div>
+
+    <div class="sec">Early Warning Alerts <span id="awarn" style="color:var(--white);font-size:0.52rem;margin-left:4px"></span></div>
+    <div id="alert-feed"></div>
+
+    <div id="sensor-panel">
+      <div class="sec">Reef Conditions — Now</div>
+      <div class="sensor-grid" id="sensor-grid"></div>
+    </div>
+
+    <div class="sb-foot">
+      <div class="fdot"></div>
+      <span id="foot-txt">ReefWatch · GBRMPA · AIMS · BOM · IMOS live feeds</span>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <div class="bm-bar">
+      <div class="bm on" onclick="setBM('ocean',this)">Ocean</div>
+      <div class="bm" onclick="setBM('sat',this)">Satellite</div>
+      <div class="bm" onclick="setBM('topo',this)">Topo</div>
+      <div class="bm" onclick="setBM('dark',this)">Dark</div>
+    </div>
+
+    <div class="map-pills">
+      <div class="mp" id="heatmap-btn" onclick="toggleHeatmap()">🌡 Temp Layer</div>
+      <div class="mp" onclick="resetView()">⤢ Full Reef</div>
+    </div>
+
+    <div id="legend">
+      <div class="leg-t">Legend</div>
+      <div class="leg-r"><div class="leg-d" style="background:#ff4444;box-shadow:0 0 5px #ff4444"></div>Critical alert</div>
+      <div class="leg-r"><div class="leg-d" style="background:#ffb347"></div>Warning zone</div>
+      <div class="leg-r"><div class="leg-d" style="background:#00e676"></div>Healthy reef</div>
+      <div class="leg-r"><div class="leg-d" style="background:#40c4ff"></div>Monitoring buoy</div>
+      <div class="leg-r"><div class="leg-d" style="background:#ce93d8"></div>Species sighting</div>
+      <div class="leg-r"><div class="leg-l" style="background:#00e5d4"></div>Reef boundary</div>
+      <div class="leg-r"><div class="leg-s" style="background:rgba(255,68,68,0.2);border:1px solid #ff4444"></div>Bleach zone</div>
+    </div>
+
+    <div class="mc">
+      <div class="mcb" onclick="map.zoomIn()">＋</div>
+      <div class="mcb" onclick="map.zoomOut()">－</div>
+      <div class="mcb" onclick="locateMe()">⊙</div>
+    </div>
+
+    <div class="mapbar">
+      <div>LAT <span id="m-lat">—</span> &nbsp; LNG <span id="m-lng">—</span> &nbsp; Z <span id="m-z">6</span></div>
+      <div>ReefWatch · <span>Great Barrier Reef · Queensland, Australia</span></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right">
+    <div class="sec">Reef Detail</div>
+    <div id="detail-view">
+      <div style="padding:18px 14px;text-align:center;color:var(--muted)">
+        <div style="font-size:2.5rem;margin-bottom:8px;opacity:0.4">🪸</div>
+        <div style="font-family:var(--mono);font-size:0.54rem;letter-spacing:0.12em">
+          SELECT AN ALERT OR ZONE
+        </div>
+      </div>
+
+      <!-- Sensor buoys -->
+      <div class="sec">Monitoring Buoys</div>
+      <div id="buoy-list"></div>
+
+      <!-- Species sightings -->
+      <div class="sec">Recent Species Sightings</div>
+      <div id="species-list"></div>
+    </div>
+
+    <!-- Weather -->
+    <div id="wx-bar">
+      <div class="wx-t">🌊 Reef Weather — Cairns</div>
+      <div id="wx-content">
+        <div style="font-family:var(--mono);font-size:0.54rem;color:var(--muted)">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  DATA — Great Barrier Reef
+// ══════════════════════════════════════════════════════════
+
+// Early warning alerts
+const ALERTS = [
+  { id:'BL-001', type:'bleach', sev:'crit', icon:'🌡',
+    title:'Coral Bleaching — SEVERE',
+    zone:'Northern GBR · Ribbon Reefs 5–10',
+    desc:'Sea surface temperature 2.8°C above seasonal maximum for 14 consecutive days. Mass bleaching event underway. AIMS aerial survey confirmed >60% affected corals. DHW: 12 degree-heating weeks.',
+    action:'Deploy response team. Restrict recreational access zones 7–9. Notify GBRMPA and AIMS. Daily monitoring required.',
+    lat:-14.5, lon:145.4, radius:55000, color:'#ff4444', colorAlpha:'rgba(255,68,68,0.12)' },
+  { id:'BL-002', type:'bleach', sev:'warn', icon:'🌡',
+    title:'Thermal Stress — Elevated',
+    zone:'Coral Sea · Osprey Reef',
+    desc:'SST 1.6°C above baseline. DHW accumulating at 0.8 per week. Coral colonies showing early stress signals. Bleaching possible within 2 weeks if conditions persist.',
+    action:'Increase buoy monitoring frequency. Alert dive operators.',
+    lat:-13.9, lon:146.6, radius:38000, color:'#ffb347', colorAlpha:'rgba(255,179,71,0.1)' },
+  { id:'BL-003', type:'bleach', sev:'warn', icon:'🌡',
+    title:'Heat Stress Watch',
+    zone:'Pompey Complex · Central GBR',
+    desc:'SST trending above 29°C. Crown-of-thorns predation exacerbating stress on weakened colonies. Bleaching watchlist zone elevated.',
+    action:'Monitor remotely. Patrol vessel advised.',
+    lat:-20.5, lon:150.1, radius:42000, color:'#ffb347', colorAlpha:'rgba(255,179,71,0.1)' },
+  { id:'ST-001', type:'storm', sev:'warn', icon:'🌀',
+    title:'Tropical Cyclone Watch',
+    zone:'Far North QLD · Torres Strait region',
+    desc:'Tropical Low TC-DELTA intensifying 380km NE of Cape York. Forecast Category 2 within 48h. Storm surge 2–3m possible on exposed reef faces. Anchoring prohibited.',
+    action:'Issue marine warning. Evacuate research vessels. Suspend all dive operations north of 12°S.',
+    lat:-11.5, lon:144.8, radius:80000, color:'#ffb347', colorAlpha:'rgba(255,179,71,0.1)' },
+  { id:'SP-001', type:'species', sev:'ok', icon:'🦈',
+    title:'Whale Shark Aggregation',
+    zone:'Osprey Reef · Coral Sea',
+    desc:'12 individual whale sharks documented feeding at surface. Coordinated aggregation linked to coral spawn slick. Research opportunity flagged for AIMS tagging program.',
+    action:'Alert eco-tour operators. Deploy satellite tag team.',
+    lat:-13.8, lon:146.5, radius:15000, color:'#00e676', colorAlpha:'rgba(0,230,118,0.08)' },
+  { id:'SP-002', type:'species', sev:'warn', icon:'🐢',
+    title:'Sea Turtle Nesting Disruption',
+    zone:'Raine Island · Northern GBR',
+    desc:'Ghost net entanglement reported for 3 flatback turtles at Raine Island. Vessel debris accumulation on nesting beach. 847 nests recorded this season — below 5yr average.',
+    action:'Deploy marine debris cleanup crew. Coordinate with QLD Parks for ghost net removal.',
+    lat:-11.6, lon:144.0, radius:10000, color:'#ffb347', colorAlpha:'rgba(255,179,71,0.1)' },
+  { id:'PL-001', type:'pollution', sev:'crit', icon:'☣',
+    title:'Runoff Plume — ALERT',
+    zone:'Wet Tropics Coast · Mission Beach to Innisfail',
+    desc:'Post-cyclone agricultural runoff plume detected by satellite. Chlorophyll-a 4× baseline. Sediment load reducing light penetration. Estimated 1,200 km² of reef potentially affected.',
+    action:'IMMEDIATE: Issue water quality alert. Coordinate with DES. Restrict aquaculture harvesting in affected zones.',
+    lat:-17.8, lon:146.2, radius:65000, color:'#ff4444', colorAlpha:'rgba(255,68,68,0.1)' },
+];
+
+// Monitoring buoys — IMOS/AIMS data
+const BUOYS = [
+  { id:'AIMS-01', name:'Davies Reef Buoy',    lat:-18.83, lon:147.65, status:'ok',
+    temp:28.2, salinity:35.4, ph:8.08, turbidity:0.8, oxygen:6.8, dhw:0.4 },
+  { id:'AIMS-02', name:'Agincourt Reef',      lat:-15.98, lon:145.82, status:'alert',
+    temp:30.1, salinity:35.1, ph:7.98, turbidity:1.2, oxygen:6.1, dhw:11.2 },
+  { id:'AIMS-03', name:'One Tree Island',     lat:-23.50, lon:152.09, status:'ok',
+    temp:26.8, salinity:35.6, ph:8.11, turbidity:0.6, oxygen:7.1, dhw:0.1 },
+  { id:'AIMS-04', name:'Myrmidon Reef',       lat:-18.27, lon:147.38, status:'warn',
+    temp:29.4, salinity:35.2, ph:8.02, turbidity:1.5, oxygen:6.4, dhw:5.2 },
+  { id:'AIMS-05', name:'Raine Island',        lat:-11.59, lon:144.04, status:'ok',
+    temp:29.8, salinity:35.0, ph:8.06, turbidity:0.9, oxygen:6.7, dhw:2.1 },
+  { id:'AIMS-06', name:'Cape Tribulation',    lat:-16.05, lon:145.46, status:'warn',
+    temp:29.9, salinity:34.8, ph:7.99, turbidity:3.2, oxygen:6.2, dhw:6.8 },
+  { id:'AIMS-07', name:'Heron Island',        lat:-23.44, lon:151.91, status:'ok',
+    temp:25.9, salinity:35.7, ph:8.13, turbidity:0.5, oxygen:7.3, dhw:0.0 },
+  { id:'AIMS-08', name:'Lizard Island',       lat:-14.68, lon:145.47, status:'alert',
+    temp:30.4, salinity:35.0, ph:7.95, turbidity:1.8, oxygen:5.9, dhw:13.5 },
+];
+
+// Species sightings
+const SPECIES = [
+  { icon:'🐠', name:'Humphead Wrasse',    latin:'Cheilinus undulatus', status:'VU', lat:-16.5, lon:145.9, count:4,  time:'08:42' },
+  { icon:'🦈', name:'Whale Shark',         latin:'Rhincodon typus',     status:'EN', lat:-13.8, lon:146.5, count:12, time:'10:15' },
+  { icon:'🐢', name:'Green Sea Turtle',    latin:'Chelonia mydas',      status:'EN', lat:-11.6, lon:144.0, count:847, time:'06:30' },
+  { icon:'🐬', name:'Indo-Pacific Humpback Dolphin', latin:'Sousa chinensis', status:'VU', lat:-18.9, lon:147.7, count:6, time:'11:22' },
+  { icon:'🦭', name:'Dugong',              latin:'Dugong dugon',        status:'VU', lat:-20.2, lon:148.8, count:3,  time:'07:55' },
+  { icon:'🪸', name:'Staghorn Coral',      latin:'Acropora cervicornis', status:'CR', lat:-14.5, lon:145.4, count:null, time:'09:00' },
+  { icon:'🐡', name:'Dwarf Minke Whale',   latin:'Balaenoptera acutorostrata', status:'LC', lat:-15.1, lon:145.7, count:2, time:'13:10' },
+  { icon:'🦑', name:'Giant Cuttlefish',    latin:'Sepia apama',         status:'LC', lat:-23.5, lon:152.1, count:8,  time:'14:05' },
+];
+
+// Reef zones — health overview
+const REEF_ZONES = [
+  { name:'Far Northern',  lat:-12.5, lon:144.0, health:72, area:'14,000 km²', bleach:'Low',   cots:'Low',    water:'Good' },
+  { name:'Northern',      lat:-15.0, lon:145.5, health:34, area:'35,000 km²', bleach:'Severe',cots:'Moderate',water:'Fair' },
+  { name:'Central',       lat:-18.5, lon:147.5, health:58, area:'77,000 km²', bleach:'Moderate',cots:'Low',  water:'Good' },
+  { name:'Southern',      lat:-22.0, lon:151.0, health:81, area:'80,000 km²', bleach:'Low',   cots:'None',   water:'Very Good' },
+];
+
+// Layer definitions
+const LAYER_DEFS = [
+  { id:'boundary', name:'GBR Marine Park',    desc:'GBRMPA protected boundary',    icon:'🟦', on:true  },
+  { id:'alerts',   name:'Warning Alerts',      desc:'Bleach, storm, pollution zones',icon:'⚠',  on:true  },
+  { id:'buoys',    name:'Monitoring Buoys',     desc:'AIMS/IMOS sensor network',     icon:'📡', on:true  },
+  { id:'species',  name:'Species Sightings',    desc:'Live fauna observations',      icon:'🐠', on:true  },
+  { id:'zones',    name:'Reef Health Zones',    desc:'Coral coverage & health index',icon:'🪸', on:true  },
+  { id:'cots',     name:'COTS Outbreaks',       desc:'Crown-of-thorns starfish',     icon:'⭐', on:true  },
+  { id:'shipping', name:'Vessel Traffic',       desc:'AIS ship tracks',              icon:'🚢', on:false },
+];
+
+const SENSORS_NOW = [
+  { key:'Sea Temp',   val:'29.4°C', color:'#ff6b6b', pct:72 },
+  { key:'DHW',        val:'5.2 wks', color:'#ffb347', pct:52 },
+  { key:'pH Level',   val:'8.02',    color:'#40c4ff', pct:60 },
+  { key:'Turbidity',  val:'1.5 NTU', color:'#00e5d4', pct:30 },
+  { key:'Wind',       val:'18 km/h', color:'#ce93d8', pct:35 },
+  { key:'Tide',       val:'+0.8m',   color:'#00e676', pct:55 },
+];
+
+// ══════════════════════════════════════════════════════════
+//  MAP INIT
+// ══════════════════════════════════════════════════════════
+const GBR_CENTER = [-18.2871, 147.6992];
+const GBR_ZOOM   = 6;
+
+const map = L.map('map',{center:GBR_CENTER,zoom:GBR_ZOOM,zoomControl:false,minZoom:5,maxZoom:16});
+
+const BMS = {
+  ocean: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Ocean',maxZoom:13}),
+  sat:   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri',maxZoom:20}),
+  topo:  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Topo',maxZoom:20}),
+  dark:  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'CartoDB',maxZoom:19}),
+};
+BMS.ocean.addTo(map); let curBM='ocean';
+
+function setBM(k,el){
+  map.removeLayer(BMS[curBM]);BMS[k].addTo(map);curBM=k;
+  document.querySelectorAll('.bm').forEach(b=>b.classList.remove('on'));
+  if(el)el.classList.add('on');
+}
+
+const LG={};
+LAYER_DEFS.forEach(d=>{LG[d.id]=L.layerGroup();if(d.on)LG[d.id].addTo(map);});
+
+// ── GBR Boundary (simplified outline)
+const GBR_POLY = [
+  [-10.6,141.8],[-10.4,142.5],[-11.0,143.5],[-12.0,144.0],[-13.5,145.0],
+  [-14.5,145.4],[-16.0,145.8],[-17.5,146.5],[-18.5,147.5],[-19.5,148.5],
+  [-20.5,149.5],[-21.5,150.3],[-23.0,151.5],[-24.5,152.5],[-24.8,153.0],
+  [-24.9,152.4],[-23.2,151.2],[-21.2,149.8],[-19.8,148.2],[-18.0,147.0],
+  [-16.5,145.5],[-15.0,144.8],[-13.0,143.8],[-11.5,143.0],[-10.8,142.2],[-10.6,141.8]
+];
+L.polygon(GBR_POLY,{
+  color:'#00e5d4',weight:1.5,dashArray:'6 4',opacity:0.5,
+  fillColor:'#00e5d4',fillOpacity:0.03,interactive:false,
+}).addTo(LG.boundary)
+  .bindTooltip('🪸 Great Barrier Reef Marine Park — 344,400 km²',{sticky:true});
+
+// ── Alert zones
+ALERTS.forEach(a=>{
+  // Pulse ring for critical
+  if(a.sev==='crit'){
+    L.circle([a.lat,a.lon],{
+      radius:a.radius*1.4,color:a.color,fillColor:'transparent',
+      weight:1,opacity:0.3,dashArray:'4 6',className:'pring',interactive:false,
+    }).addTo(LG.alerts);
+  }
+  L.circle([a.lat,a.lon],{
+    radius:a.radius,color:a.color,fillColor:a.color,
+    fillOpacity:a.sev==='crit'?0.14:0.08,weight:1.5,opacity:0.7,
+    dashArray:a.sev==='warn'?'5 4':null,
+  }).addTo(LG.alerts);
+
+  const mk=L.divIcon({
+    className:'',
+    html:`<div style="position:relative">
+      ${a.sev==='crit'?`<div class="pring" style="position:absolute;inset:-5px;border-radius:50%;
+        border:2px solid ${a.color};opacity:0.5"></div>`:''}
+      <div style="width:22px;height:22px;border-radius:50%;background:${a.color}22;
+        border:2px solid ${a.color};display:flex;align-items:center;justify-content:center;
+        font-size:0.72rem;cursor:pointer;box-shadow:0 0 ${a.sev==='crit'?'12':'6'}px ${a.color}55">
+        ${a.icon}
+      </div>
+    </div>`,
+    iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-13]
+  });
+  L.marker([a.lat,a.lon],{icon:mk})
+   .bindPopup(alertPopup(a),{maxWidth:280})
+   .on('click',()=>showAlert(a.id))
+   .addTo(LG.alerts);
+});
+
+// ── Reef health zone markers
+REEF_ZONES.forEach(z=>{
+  const col=z.health>75?'#00e676':z.health>50?'#ffb347':'#ff4444';
+  L.circle([z.lat,z.lon],{
+    radius:50000,color:col,fillColor:col,fillOpacity:0.07,weight:1,opacity:0.4,
+  }).addTo(LG.zones);
+  L.marker([z.lat,z.lon],{
+    icon:L.divIcon({
+      className:'',
+      html:`<div style="padding:3px 7px;background:rgba(4,21,32,0.92);border:1px solid ${col}55;
+        border-radius:3px;font-family:var(--mono);font-size:0.5rem;color:${col};
+        white-space:nowrap;pointer-events:none;letter-spacing:0.06em">
+        ${z.name} ${z.health}%
+      </div>`,
+      iconSize:[100,20],iconAnchor:[50,10]
+    }),interactive:false
+  }).addTo(LG.zones);
+});
+
+// ── Buoy markers
+BUOYS.forEach(b=>{
+  const col=b.status==='alert'?'#ff4444':b.status==='warn'?'#ffb347':'#40c4ff';
+  L.marker([b.lat,b.lon],{
+    icon:L.divIcon({
+      className:'',
+      html:`<div style="width:16px;height:16px;border-radius:50%;background:${col}22;
+        border:2px solid ${col};display:flex;align-items:center;justify-content:center;
+        font-size:0.5rem;box-shadow:0 0 8px ${col}55;cursor:pointer">📡</div>`,
+      iconSize:[16,16],iconAnchor:[8,8],popupAnchor:[0,-10]
+    })
+  }).bindPopup(buoyPopup(b),{maxWidth:240})
+    .on('click',()=>showBuoy(b.id))
+    .addTo(LG.buoys);
+});
+
+// ── Species markers
+SPECIES.forEach(sp=>{
+  L.marker([sp.lat,sp.lon],{
+    icon:L.divIcon({
+      className:'',
+      html:`<div style="width:20px;height:20px;border-radius:50%;background:rgba(206,147,216,0.15);
+        border:1.5px solid #ce93d8;display:flex;align-items:center;justify-content:center;
+        font-size:0.75rem;cursor:pointer;box-shadow:0 0 6px rgba(206,147,216,0.4)">
+        ${sp.icon}
+      </div>`,
+      iconSize:[20,20],iconAnchor:[10,10],popupAnchor:[0,-12]
+    })
+  }).bindPopup(`<div style="padding:12px;font-family:var(--mono)">
+    <div style="font-size:0.44rem;color:#ce93d8;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:3px">
+      SPECIES SIGHTING · ${sp.time} AEST
+    </div>
+    <div style="font-size:0.88rem;font-weight:700;color:#e8f4f8;margin-bottom:2px;
+      font-family:var(--sans)">${sp.icon} ${sp.name}</div>
+    <div style="font-size:0.6rem;color:#3a5a6a;font-style:italic;margin-bottom:7px">${sp.latin}</div>
+    <div style="display:flex;gap:5px">
+      <div style="padding:2px 6px;border-radius:2px;font-size:0.44rem;background:rgba(255,179,71,0.12);
+        color:#ffb347;border:1px solid rgba(255,179,71,0.3)">${sp.status}</div>
+      ${sp.count?`<div style="padding:2px 6px;border-radius:2px;font-size:0.44px;background:rgba(0,229,212,0.1);
+        color:#00e5d4;border:1px solid rgba(0,229,212,0.2)">n=${sp.count}</div>`:''}
+    </div>
+  </div>`,{maxWidth:220}).addTo(LG.species);
+});
+
+// ── COTS outbreak markers
+const COTS_SITES = [
+  {lat:-14.8,lon:145.6,severity:'high',reefs:'Ribbon Reef 9'},
+  {lat:-17.3,lon:146.8,severity:'moderate',reefs:'Magnetic Island group'},
+  {lat:-20.4,lon:149.3,severity:'low',reefs:'Whitsunday fringe'},
+];
+COTS_SITES.forEach(c=>{
+  const col=c.severity==='high'?'#ff4444':c.severity==='moderate'?'#ffb347':'#ffe066';
+  L.circleMarker([c.lat,c.lon],{
+    radius:8,color:col,fillColor:col,fillOpacity:0.6,weight:1.5
+  }).bindPopup(`<div style="padding:11px;font-family:var(--mono)">
+    <div style="font-size:0.44rem;color:${col};letter-spacing:0.15em;text-transform:uppercase;margin-bottom:3px">
+      ⭐ COTS OUTBREAK · ${c.severity.toUpperCase()}
+    </div>
+    <div style="font-size:0.78rem;font-weight:700;color:#e8f4f8;margin-bottom:4px;
+      font-family:var(--sans)">${c.reefs}</div>
+    <div style="font-size:0.6rem;color:#3a5a6a">Crown-of-thorns starfish predation at ${c.severity} density. Targeted culling program recommended.</div>
+  </div>`,{maxWidth:220}).addTo(LG.cots);
+});
+
+// ── Shipping lane (demo)
+const SHIPPING = [[[-11,142],[-14,145],[-18,147],[-23,152]]];
+SHIPPING.forEach(s=>{
+  L.polyline(s,{color:'#546e7a',weight:1.5,opacity:0.5,dashArray:'8 5'}).addTo(LG.shipping);
+});
+
+// ══════════════════════════════════════════════════════════
+//  POPUP BUILDERS
+// ══════════════════════════════════════════════════════════
+function alertPopup(a){
+  const c=a.color;
+  return `<div style="padding:13px;font-family:var(--sans)">
+    <div style="font-family:var(--mono);font-size:0.44rem;color:${c};
+      letter-spacing:0.15em;text-transform:uppercase;margin-bottom:4px">
+      ${a.icon} ${a.sev==='crit'?'CRITICAL':a.sev==='warn'?'WARNING':'ACTIVE'} · ${a.type.toUpperCase()}
+    </div>
+    <div style="font-size:0.85rem;font-weight:700;color:#e8f4f8;margin-bottom:3px;line-height:1.2">${a.title}</div>
+    <div style="font-size:0.58rem;color:#40c4ff;margin-bottom:7px">📍 ${a.zone}</div>
+    <div style="font-size:0.6rem;color:rgba(232,244,248,0.7);line-height:1.55;margin-bottom:7px">
+      ${a.desc.substring(0,120)}…
+    </div>
+    <button onclick="showAlert('${a.id}')" style="width:100%;padding:5px;border:1px solid ${c}55;
+      border-radius:2px;background:${c}15;color:${c};cursor:pointer;
+      font-family:var(--mono);font-size:0.5rem;letter-spacing:0.08em">
+      → OPEN FULL ALERT
+    </button>
+  </div>`;
+}
+
+function buoyPopup(b){
+  const c=b.status==='alert'?'#ff4444':b.status==='warn'?'#ffb347':'#40c4ff';
+  return `<div style="padding:12px;font-family:var(--mono)">
+    <div style="font-size:0.44rem;color:${c};letter-spacing:0.15em;text-transform:uppercase;margin-bottom:3px">
+      📡 ${b.id} · ${b.status.toUpperCase()}
+    </div>
+    <div style="font-size:0.82rem;font-weight:700;color:#e8f4f8;margin-bottom:7px;font-family:var(--sans)">${b.name}</div>
+    ${[['Sea Temp',b.temp+'°C'],['Salinity',b.salinity+' PSU'],['pH',b.ph],['DHW',b.dhw+' weeks']]
+      .map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:3px 0;
+        border-bottom:1px solid rgba(0,229,212,0.08);font-size:0.58rem">
+        <span style="color:#3a5a6a">${k}</span>
+        <span style="color:#e8f4f8">${v}</span>
+      </div>`).join('')}
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  LAYER LIST
+// ══════════════════════════════════════════════════════════
+const llEl=document.getElementById('layer-list');
+LAYER_DEFS.forEach(def=>{
+  const d=document.createElement('div');
+  d.className='lyr'+(def.on?' on':'');d.id='li-'+def.id;
+  d.innerHTML=`
+    <div class="lyr-ic">${def.icon}</div>
+    <div class="lyr-n">${def.name}<small>${def.desc}</small></div>
+    <div class="tog${def.on?' on':''}" id="tog-${def.id}"></div>`;
+  d.onclick=()=>{
+    const on=LG[def.id]._map;
+    on?map.removeLayer(LG[def.id]):LG[def.id].addTo(map);
+    d.classList.toggle('on',!on);
+    document.getElementById('tog-'+def.id).classList.toggle('on',!on);
+  };
+  llEl.appendChild(d);
+});
+
+// ══════════════════════════════════════════════════════════
+//  ALERT FEED
+// ══════════════════════════════════════════════════════════
+const feedEl=document.getElementById('alert-feed');
+document.getElementById('awarn').textContent=`(${ALERTS.length})`;
+let feedFilter=null;
+
+function buildFeed(filter=null){
+  feedFilter=filter;
+  feedEl.innerHTML='';
+  const list=filter?ALERTS.filter(a=>a.type===filter):ALERTS;
+  list.sort((a,b)=>({crit:0,warn:1,ok:2,info:3}[a.sev]-{crit:0,warn:1,ok:2,info:3}[b.sev]))
+    .forEach(a=>{
+    const d=document.createElement('div');
+    d.className=`af-item ${a.sev}`;d.id='af-'+a.id;
+    d.innerHTML=`
+      <div class="afi-top">
+        <div class="afi-badge ${a.sev}">${a.icon} ${a.sev.toUpperCase()}</div>
+        <div class="afi-time">Latest</div>
+      </div>
+      <div class="afi-title">${a.title}</div>
+      <div class="afi-sub">📍 ${a.zone}</div>`;
+    d.onclick=()=>{map.flyTo([a.lat,a.lon],9,{duration:0.9});showAlert(a.id);};
+    feedEl.appendChild(d);
+  });
+}
+buildFeed();
+
+function filterAlerts(t){
+  feedFilter=feedFilter===t?null:t;
+  buildFeed(feedFilter);
+  document.querySelectorAll('.apill').forEach(p=>p.style.opacity='0.5');
+  if(feedFilter)document.querySelector(`.apill.${feedFilter==='pollution'?'temp':feedFilter==='species'?'species':feedFilter}`)?.style?.setProperty('opacity','1');
+  else document.querySelectorAll('.apill').forEach(p=>p.style.opacity='1');
+}
+
+// ══════════════════════════════════════════════════════════
+//  SHOW ALERT DETAIL (right panel)
+// ══════════════════════════════════════════════════════════
+function showAlert(id){
+  const a=ALERTS.find(x=>x.id===id);if(!a)return;
+  const col=a.sev==='crit'?'#ff4444':a.sev==='warn'?'#ffb347':'#00e676';
+  document.getElementById('detail-view').innerHTML=`
+    <div class="dv-card">
+      <div class="dv-eyebrow">${a.icon} ${a.sev==='crit'?'CRITICAL ALERT':'WARNING ALERT'} · ${a.type.toUpperCase()}</div>
+      <div class="dv-title" style="color:${col}">${a.title}</div>
+      <div class="dv-loc">📍 ${a.zone}</div>
+      <div class="dv-desc">${a.desc}</div>
+      <div style="padding:8px 10px;border-radius:3px;font-size:0.62rem;line-height:1.55;
+        background:rgba(0,229,212,0.05);border:1px solid rgba(0,229,212,0.15);
+        color:#e8f4f8;margin-bottom:10px">
+        <span style="color:var(--teal);font-weight:700;display:block;margin-bottom:3px;
+          font-family:var(--mono);font-size:0.46rem;letter-spacing:0.1em">⚡ RECOMMENDED ACTION</span>
+        ${a.action}
+      </div>
+      <div class="dv-actions">
+        <div class="dva respond" onclick="dispatchResponse('${id}')">🚨 Respond</div>
+        <div class="dva monitor" onclick="addMonitor('${id}')">👁 Monitor</div>
+        <div class="dva log" onclick="logAlert('${id}')">📋 Log</div>
+      </div>
+    </div>
+    <div class="sec">Monitoring Buoys</div>
+    <div id="buoy-list"></div>
+    <div class="sec">Recent Species Sightings</div>
+    <div id="species-list"></div>`;
+  buildBuoyList();buildSpeciesList();
+  // Highlight feed item
+  document.querySelectorAll('.af-item').forEach(f=>f.style.background='');
+  document.getElementById('af-'+id)?.style?.setProperty('background','rgba(0,229,212,0.04)');
+  document.getElementById('foot-txt').textContent=`${a.title} — ${a.zone}`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  BUOY LIST
+// ══════════════════════════════════════════════════════════
+function buildBuoyList(){
+  const el=document.getElementById('buoy-list');
+  if(!el)return;
+  el.innerHTML='';
+  BUOYS.forEach(b=>{
+    const c=b.status==='alert'?'#ff4444':b.status==='warn'?'#ffb347':'#40c4ff';
+    const d=document.createElement('div');
+    d.className='sensor-card';
+    d.innerHTML=`
+      <div class="sc-header">
+        <div class="sc-id">📡 ${b.id}</div>
+        <div class="sc-status ${b.status}">${b.status.toUpperCase()}</div>
+      </div>
+      <div style="font-size:0.66rem;font-weight:600;color:#e8f4f8;margin-bottom:6px">${b.name}</div>
+      <div class="sc-bars">
+        ${[
+          ['Sea Temp',    b.temp,    30,   28, '°C',   '#ff6b6b'],
+          ['pH Level',    b.ph,      8.3,  7.8,'',     '#40c4ff'],
+          ['DHW',         b.dhw,     14,   0,  ' wks', '#ffb347'],
+          ['Turbidity',   b.turbidity,5,   0,  ' NTU', '#00e5d4'],
+        ].map(([lbl,val,max,min,unit,col])=>`
+          <div class="sc-bar">
+            <div class="sc-label">${lbl}</div>
+            <div class="sc-track"><div class="sc-fill" style="width:${Math.min(100,(val-min)/(max-min)*100).toFixed(0)}%;background:${col}"></div></div>
+            <div class="sc-value" style="color:${col}">${val}${unit}</div>
+          </div>`).join('')}
+      </div>`;
+    d.onclick=()=>{map.flyTo([b.lat,b.lon],13,{duration:0.8});toast(`📡 ${b.name} — ${b.status}`);};
+    el.appendChild(d);
+  });
+}
+
+function buildSpeciesList(){
+  const el=document.getElementById('species-list');
+  if(!el)return;
+  el.innerHTML='';
+  SPECIES.forEach(sp=>{
+    const stCol={'EN':'#ff4444','VU':'#ffb347','CR':'#ff4444','LC':'#00e676'}[sp.status]||'#888';
+    const d=document.createElement('div');
+    d.className='species-card';
+    d.innerHTML=`
+      <div class="sp-row">
+        <div class="sp-icon">${sp.icon}</div>
+        <div>
+          <div class="sp-name">${sp.name}</div>
+          <div class="sp-latin">${sp.latin}</div>
+        </div>
+      </div>
+      <div class="sp-badges">
+        <div class="sp-badge" style="background:${stCol}18;border:1px solid ${stCol}40;color:${stCol}">${sp.status}</div>
+        ${sp.count?`<div class="sp-badge" style="background:rgba(0,229,212,0.1);border:1px solid rgba(0,229,212,0.2);color:#00e5d4">n=${sp.count}</div>`:''}
+        <div class="sp-badge" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#3a5a6a">${sp.time}</div>
+      </div>`;
+    d.onclick=()=>{map.flyTo([sp.lat,sp.lon],12,{duration:0.8});toast(`${sp.icon} ${sp.name} sighting`);};
+    el.appendChild(d);
+  });
+}
+
+// Build initial right panel
+document.getElementById('detail-view').innerHTML=`
+  <div style="padding:14px 14px 4px">
+    <div style="font-size:0.62rem;color:rgba(232,244,248,0.6);line-height:1.65;font-style:italic;
+      border-left:2px solid rgba(0,229,212,0.25);padding-left:8px;margin-bottom:10px">
+      The Great Barrier Reef spans 2,300km and is the world's largest coral reef ecosystem.
+      ReefWatch monitors bleaching, COTS outbreaks, water quality and marine species in real time.
+    </div>
+    ${REEF_ZONES.map(z=>{
+      const c=z.health>75?'#00e676':z.health>50?'#ffb347':'#ff4444';
+      return `<div style="padding:8px 0;border-bottom:1px solid rgba(0,229,212,0.08)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <div style="font-size:0.7rem;font-weight:600;color:#e8f4f8">${z.name} Reef</div>
+          <div style="font-family:var(--mono);font-size:0.62rem;color:${c}">${z.health}%</div>
+        </div>
+        <div class="health-bar"><div class="health-fill" style="width:${z.health}%;background:${c}"></div></div>
+        <div style="display:flex;gap:8px;margin-top:3px">
+          ${[['Bleach',z.bleach],['COTS',z.cots],['Water',z.water]].map(([k,v])=>
+            `<div style="font-size:0.5rem;color:#3a5a6a">${k}: <span style="color:#8fb4c4">${v}</span></div>`
+          ).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>
+  <div class="sec">Monitoring Buoys</div>
+  <div id="buoy-list"></div>
+  <div class="sec">Recent Species Sightings</div>
+  <div id="species-list"></div>`;
+buildBuoyList();buildSpeciesList();
+
+// ══════════════════════════════════════════════════════════
+//  SENSOR GRID (bottom left)
+// ══════════════════════════════════════════════════════════
+const sgEl=document.getElementById('sensor-grid');
+SENSORS_NOW.forEach(s=>{
+  const d=document.createElement('div');d.className='s-cell';
+  d.innerHTML=`
+    <div class="s-val" style="color:${s.color}">${s.val}</div>
+    <div class="s-key">${s.key}</div>`;
+  sgEl.appendChild(d);
+});
+
+// ══════════════════════════════════════════════════════════
+//  WEATHER — Open-Meteo (Cairns)
+// ══════════════════════════════════════════════════════════
+function wxC(code){
+  const m={0:'☀',1:'🌤',2:'⛅',3:'☁',45:'🌫',51:'🌦',53:'🌦',55:'🌧',
+    61:'🌧',63:'🌧',65:'🌧',80:'🌦',81:'🌧',95:'⛈'};
+  return m[code]||'🌡';
+}
+function wxD(c){
+  const m={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',
+    45:'Foggy',51:'Drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',
+    80:'Showers',95:'Thunderstorm'};return m[c]||'—';
+}
+function wd(d){return['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8]}
+
+fetch('https://api.open-meteo.com/v1/forecast?latitude=-16.92&longitude=145.77&current=temperature_2m,apparent_temperature,precipitation,weathercode,windspeed_10m,winddirection_10m,relativehumidity_2m,uv_index&wind_speed_unit=kmh&timezone=auto')
+.then(r=>r.json()).then(d=>{
+  const c=d.current;
+  const uv=c.uv_index??0;
+  const uvC=uv>=8?'#ff4444':uv>=6?'#ffb347':'#00e676';
+  document.getElementById('wx-content').innerHTML=`
+    <div class="wx-row">
+      <div>
+        <div class="wx-temp">${Math.round(c.temperature_2m)}°C</div>
+        <div class="wx-desc">${wxD(c.weathercode)}</div>
+        <div class="wx-feel">Feels ${Math.round(c.apparent_temperature)}°C</div>
+      </div>
+      <div style="flex:1"></div>
+      <div class="wx-icon">${wxC(c.weathercode)}</div>
+    </div>
+    <div class="wx-cells">
+      <div class="wx-c"><span>💧 Humidity</span><span>${c.relativehumidity_2m}%</span></div>
+      <div class="wx-c"><span>💨 Wind</span><span>${Math.round(c.windspeed_10m)}km/h ${wd(c.winddirection_10m)}</span></div>
+      <div class="wx-c"><span>🌧 Precip</span><span>${c.precipitation}mm</span></div>
+      <div class="wx-c"><span style="color:${uvC}">☀ UV</span><span style="color:${uvC}">${uv}${uv>=8?' ⚠':''}</span></div>
+    </div>`;
+}).catch(()=>{
+  document.getElementById('wx-content').innerHTML=
+    '<div style="font-family:var(--mono);font-size:0.54rem;color:var(--muted)">Weather unavailable</div>';
+});
+
+// ══════════════════════════════════════════════════════════
+//  HEATMAP (temperature simulation)
+// ══════════════════════════════════════════════════════════
+let heatmapOn=false;
+const heatLayer=L.layerGroup();
+const HEAT_POINTS=[
+  {lat:-14.5,lon:145.4,temp:30.4,r:40000},{lat:-15.98,lon:145.82,temp:30.1,r:35000},
+  {lat:-13.8,lon:146.5,temp:29.9,r:30000},{lat:-18.27,lon:147.38,temp:29.4,r:30000},
+  {lat:-20.5,lon:150.1,temp:28.8,r:38000},{lat:-23.44,lon:151.91,temp:25.9,r:28000},
+  {lat:-11.6,lon:144.0,temp:29.8,r:32000},{lat:-17.8,lon:146.2,temp:28.5,r:35000},
+];
+HEAT_POINTS.forEach(p=>{
+  const hot=p.temp>=30;const col=hot?'rgba(255,68,68,0.22)':p.temp>=29?'rgba(255,179,71,0.15)':'rgba(64,196,255,0.1)';
+  const bcol=hot?'#ff4444':p.temp>=29?'#ffb347':'#40c4ff';
+  L.circle([p.lat,p.lon],{radius:p.r,color:'transparent',fillColor:col,
+    fillOpacity:1,interactive:false}).addTo(heatLayer);
+  L.circle([p.lat,p.lon],{radius:3000,color:bcol,fillColor:bcol,
+    fillOpacity:0.8,weight:0,interactive:false})
+    .bindTooltip(`${p.temp}°C`,{permanent:true,direction:'center',className:''})
+    .addTo(heatLayer);
+});
+function toggleHeatmap(){
+  heatmapOn=!heatmapOn;
+  heatmapOn?heatLayer.addTo(map):map.removeLayer(heatLayer);
+  document.getElementById('heatmap-btn').classList.toggle('on',heatmapOn);
+  toast(heatmapOn?'🌡 Sea surface temperature layer ON':'🌡 Temperature layer OFF');
+}
+
+// ══════════════════════════════════════════════════════════
+//  ALERT ACTIONS
+// ══════════════════════════════════════════════════════════
+function dispatchResponse(id){toast(`🚨 Emergency response team dispatched — ${id}`)}
+function addMonitor(id){toast(`👁 ${id} added to active monitoring watchlist`)}
+function logAlert(id){toast(`📋 ${id} logged in GBRMPA incident database`)}
+function showBuoy(id){const b=BUOYS.find(x=>x.id===id);if(b)toast(`📡 ${b.name} — Temp: ${b.temp}°C, pH: ${b.ph}`)}
+
+// ══════════════════════════════════════════════════════════
+//  MAP EVENTS
+// ══════════════════════════════════════════════════════════
+map.on('mousemove',e=>{
+  document.getElementById('m-lat').textContent=e.latlng.lat.toFixed(4);
+  document.getElementById('m-lng').textContent=e.latlng.lng.toFixed(4);
+});
+map.on('zoomend',()=>document.getElementById('m-z').textContent=map.getZoom());
+
+function resetView(){map.flyTo(GBR_CENTER,GBR_ZOOM,{duration:1.0})}
+function locateMe(){
+  map.locate({setView:true,maxZoom:12});
+  map.once('locationfound',e=>toast(`📍 ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`));
+  map.once('locationerror',()=>toast('⚠ Location unavailable'));
+}
+
+function doSearch(){
+  const q=document.getElementById('q').value.trim();if(!q)return;
+  // Check zones first
+  const z=REEF_ZONES.find(x=>x.name.toLowerCase().includes(q.toLowerCase()));
+  if(z){map.flyTo([z.lat,z.lon],9,{duration:0.9});toast(`🪸 ${z.name} GBR — Health: ${z.health}%`);return;}
+  // Nominatim
+  fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+' Queensland Australia')}&format=json&limit=1`)
+  .then(r=>r.json()).then(d=>{
+    if(d.length){map.flyTo([+d[0].lat,+d[0].lon],11,{duration:0.9});toast(`📍 ${d[0].display_name.split(',')[0]}`)}
+    else toast('⚠ Not found');
+  }).catch(()=>toast('⚠ Search unavailable'));
+}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+
+// ══════════════════════════════════════════════════════════
+//  LIVE CLOCK
+// ══════════════════════════════════════════════════════════
+function tick(){
+  const aest=new Date(new Date().getTime()+10*3600000);
+  document.getElementById('sys-clock').textContent=
+    aest.toISOString().substr(11,8)+' AEST';
+}
+tick();setInterval(tick,1000);
+
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),3300);
+}
+
+// Boot
+toast('🪸 ReefWatch online · 344,400 km² under surveillance · Click any alert zone');
+</script>
+</body>
+</html>
